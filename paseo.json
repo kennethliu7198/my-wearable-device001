@@ -1,0 +1,32 @@
+{
+  "$schema": "https://paseo.sh/schemas/paseo.config.v1.json",
+  "worktree": {
+    "setup": [
+      "node -v",
+      "node hw-bridge/hw_doctor.js --scan || true"
+    ]
+  },
+  "scripts": {
+    "bridge": {
+      "type": "service",
+      "command": "node hw-bridge/serial_osc_bridge.js"
+    },
+    "wearable:sim": {
+      "type": "service",
+      "command": "node wearable-esp32c3/simulator/stage-bridge.js"
+    },
+    "dev": {
+      "type": "service",
+      "command": "node src/server.js"
+    },
+    "hw:scan": {
+      "command": "node hw-bridge/hw_doctor.js --scan"
+    },
+    "check:wearable": {
+      "command": "node scripts/wearable-scoreboard.js"
+    },
+    "check": {
+      "command": "node scripts/scoreboard.js"
+    }
+  }
+}

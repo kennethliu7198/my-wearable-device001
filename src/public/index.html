@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseBoard — 多 Agent 協作實戰沙盒</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>PulseBoard 任務看板</h1>
+        <p class="subtitle">Paseo × 標準多 Agents 兩小時實戰沙盒</p>
+      </div>
+    </header>
+
+    <section class="stats-grid" aria-label="任務統計">
+      <div class="stat-card">
+        <span class="stat-label">總任務數</span>
+        <strong id="stat-total">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">待處理 (Todo)</span>
+        <strong id="stat-todo">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">已完成 (Done)</span>
+        <strong id="stat-done">0</strong>
+      </div>
+      <div class="stat-card highlight">
+        <span class="stat-label">高優先級待辦</span>
+        <strong id="stat-high-pending">0</strong>
+      </div>
+    </section>
+
+    <section class="card">
+      <form id="task-form" class="task-form">
+        <input
+          id="task-title"
+          type="text"
+          placeholder="輸入新任務標題..."
+          required
+        />
+        <select id="task-priority" aria-label="優先級">
+          <option value="high">高優先 (High)</option>
+          <option value="medium" selected>中優先 (Medium)</option>
+          <option value="low">低優先 (Low)</option>
+        </select>
+        <input
+          id="task-tags"
+          type="text"
+          placeholder="標籤 (逗號分隔，如 paseo,api)"
+        />
+        <button type="submit">新增任務</button>
+      </form>
+      <p id="form-error" class="error-msg" hidden></p>
+    </section>
+
+    <section class="toolbar">
+      <div class="filter-group" role="group" aria-label="狀態篩選">
+        <button type="button" class="filter-btn active" data-status="all">全部</button>
+        <button type="button" class="filter-btn" data-status="todo">待處理</button>
+        <!-- TODO [ISSUE-01]: 此處 data-status 與後端狀態值是否一致？ -->
+        <button type="button" class="filter-btn" data-status="completed">已完成</button>
+      </div>
+      <!-- TODO [ISSUE-02]: 新增 id="search-input" 關鍵字搜尋框與標籤過濾 -->
+    </section>
+
+    <ul id="task-list" class="task-list"></ul>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

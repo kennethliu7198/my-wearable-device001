@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+*.log
+.env
+.worktrees/
+tmp/
+hw-bridge/fault-capture.json
+hw-bridge/latest-diagnosis.json

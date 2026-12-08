@@ -1,0 +1,31 @@
+{
+  "_comment": "可在 Paseo UI > Settings > Agent Profiles 建立以下四個『1 控 3 軟硬體整合』標準角色，供主帥 Agent 透過 list_profiles 自動識別與派工（provider/model 可依團隊實際已啟用的供應商自由替換，建議讓 Agent 1 硬體安全審查員與 Agent 2 韌體師採用不同模型家族）",
+  "recommendedProfiles": [
+    {
+      "name": "Wearable-Lead（軟硬體總指揮）",
+      "provider": "antigravity",
+      "model": "gemini-4-neon",
+      "modeId": "full-access",
+      "notes": "主控 Agent：鎖定 ESP32-C3 腳位表與一行 JSON / ESP-NOW 封包契約，建立隔離 worktree 並同時控制底下 3 個專職 Agents（硬體診斷、C3 韌體、舞台 OSC 橋接）與最終驗收。"
+    },
+    {
+      "name": "Wearable-HW（Agent 1 硬體接線診斷師）",
+      "provider": "claude",
+      "modeId": "plan",
+      "notes": "嚴格唯讀模式（Plan / Read-Only），禁止修改程式碼；負責依 wearable-esp32c3/KIT_115_1_COMPONENT_WIRING_ATLAS.md 與 ESP32C3_HARDWARE_RULES.md 檢查杜邦線、四種電阻配對、共地與鋰電池限流，並執行 node hw-bridge/hw_doctor.js 診斷實體訊號與生理雜訊。"
+    },
+    {
+      "name": "Wearable-FW（Agent 2 ESP32-C3 韌體感測師）",
+      "provider": "codex",
+      "modeId": "full-access",
+      "notes": "負責在獨立 worktree 撰寫與修正 ESP32-C3 雙向韌體（零阻塞 millis() 狀態機、三大生理感測濾波自動校正、免抄 MAC 分組 ESP-NOW 雙人對傳與 OTA 保護）。"
+    },
+    {
+      "name": "Wearable-Stage（Agent 3 舞台軟體 OSC 橋接師）",
+      "provider": "antigravity",
+      "model": "gemini-4-neon",
+      "modeId": "full-access",
+      "notes": "負責維護與驗證 hw-bridge/serial_osc_bridge.js 與 wearable-esp32c3/simulator/stage-bridge.js，打通 USB Serial / Wi-Fi UDP 到 Max/MSP、PureData、Processing、TouchDesigner (OSC :7000) 與反向控燈閉環。"
+    }
+  ]
+}

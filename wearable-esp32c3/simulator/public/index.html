@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StageLink — ESP32-C3 穿戴裝置表演導演監控台</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #131c2e;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .sub { color: var(--muted); margin: 0.2rem 0 0; font-size: 0.9rem; }
+    .cue-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 0.9rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: var(--cyan); color: #042f2e; border-color: var(--cyan); }
+    button.danger { background: var(--red); color: #fff; border-color: var(--red); }
+    button.amber { background: var(--amber); color: #1e1b18; border-color: var(--amber); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+    .ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 5px solid var(--cyan);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+      transition: all 0.2s ease;
+    }
+    .ring.burst {
+      border-color: #fff;
+      box-shadow: 0 0 28px var(--cyan), 0 0 48px #fff;
+      transform: scale(1.12);
+    }
+    .ring.autonomous {
+      border-color: var(--amber);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.5);
+    }
+    .ring.blackout {
+      border-color: #334155;
+      box-shadow: none;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .metrics { margin-top: 0.85rem; font-size: 0.88rem; display: grid; gap: 0.35rem; }
+    .tag {
+      font-size: 0.75rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 99px;
+      background: rgba(34, 211, 238, 0.15);
+      color: var(--cyan);
+    }
+    .tag.warn { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+    .tag.bad { background: rgba(244, 63, 94, 0.2); color: var(--red); }
+    .tag.ok { background: rgba(16, 185, 129, 0.2); color: var(--green); }
+    .console {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .sim-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.8rem; }
+    .sim-actions button { font-size: 0.78rem; padding: 0.35rem 0.6rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>StageLink 穿戴裝置表演 — 舞台導演與上位機監控台</h1>
+        <p class="sub">ESP32-C3 × MPU6050 × MAX30102 × NeoPixel × TouchDesigner/OSC 即時模擬沙盒</p>
+      </div>
+      <div>
+        當前舞台段落：<strong id="current-cue">CUE_BREATHE</strong>
+      </div>
+    </header>
+
+    <div class="cue-bar">
+      <button class="primary" onclick="sendCue('CUE_BREATHE')">段落一：呼吸共鳴 (CUE_BREATHE)</button>
+      <button class="amber" onclick="sendCue('CUE_HAPTIC')">暗場無聲震動拍點 (CUE_HAPTIC)</button>
+      <button class="danger" onclick="sendCue('CUE_BLACKOUT')">緊急全場暗場 (CUE_BLACKOUT)</button>
+      <button onclick="checkPreShow()">執行開演前巡檢 (Pre-Show Go/No-Go)</button>
+    </div>
+
+    <div id="preshow-banner" class="card" style="margin-bottom: 1rem;" hidden></div>
+
+    <div id="dancer-grid" class="grid"></div>
+
+    <div class="card">
+      <strong>上位機轉發 TouchDesigner / Max/MSP OSC 事件流</strong>
+      <div id="osc-console" class="console" style="margin-top: 0.6rem;"></div>
+    </div>
+  </div>
+
+  <script>
+    let latestCue = 'CUE_BREATHE';
+
+    async function sendCue(cue) {
+      await fetch('/api/cue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cue })
+      });
+      await refresh();
+    }
+
+    async function simulateSpike(dancerId) {
+      await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dancerId, impactG: 2.85, flexNorm: 0.82 })
+      });
+      await refresh();
+    }
+
+    async function simulateLowBat(dancerId) {
+      await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dancerId, batteryMv: 3480, rssi: -79 })
+      });
+      await refresh();
+    }
+
+    async function checkPreShow() {
+      const res = await fetch('/api/preshow-check');
+      const data = await res.json();
+      const el = document.getElementById('preshow-banner');
+      el.hidden = false;
+      el.textContent = data.ready
+        ? `✅ READY FOR STAGE：全體 ${data.dancerCount} 位舞者穿戴設備電量、訊號與連線皆正常！`
+        : `⚠️ HOLD FOR FIX（未達上場標準）：${(data.warnings || []).join(' ｜ ')}`;
+    }
+
+    function renderDancers(dancers) {
+      const grid = document.getElementById('dancer-grid');
+      grid.replaceChildren();
+
+      for (const d of dancers) {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const top = document.createElement('div');
+        top.className = 'row';
+
+        const info = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${d.dancerId} · ${d.role}`;
+        const badgeWrap = document.createElement('div');
+        badgeWrap.style.marginTop = '0.3rem';
+
+        const modeTag = document.createElement('span');
+        modeTag.className = d.effectiveMode === 'MODE_LOCAL_AUTONOMOUS' ? 'tag warn' : 'tag ok';
+        modeTag.textContent = d.effectiveMode;
+        badgeWrap.appendChild(modeTag);
+
+        info.append(title, badgeWrap);
+
+        const ring = document.createElement('div');
+        ring.className = 'ring';
+        if (latestCue === 'CUE_BLACKOUT') ring.classList.add('blackout');
+        else if (d.gestureTriggered || d.impactG >= 2.2) ring.classList.add('burst');
+        else if (d.effectiveMode === 'MODE_LOCAL_AUTONOMOUS') ring.classList.add('autonomous');
+
+        top.append(info, ring);
+
+        const metrics = document.createElement('div');
+        metrics.className = 'metrics';
+        const items = [
+          `揮臂加速度 (MPU6050): ${Number(d.impactG).toFixed(2)} G ${d.gestureTriggered ? '⚡ 爆發觸發!' : ''}`,
+          `手肘彎曲度 (Flex): ${Math.round(Number(d.flexNorm) * 100)}% ｜ 心率: ${d.bpm} BPM`,
+          `鋰電池電壓: ${d.batteryMv} mV ${d.lowBattery ? '⚠️ 低電量告警' : ''}`,
+          `舞台訊號強度: ${d.rssi} dBm ${d.weakSignal ? '⚠️ 訊號微弱' : ''}`
+        ];
+        for (const line of items) {
+          const div = document.createElement('div');
+          div.textContent = line;
+          metrics.appendChild(div);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'sim-actions';
+        const btnSpike = document.createElement('button');
+        btnSpike.textContent = '模擬甩臂爆發 (2.85G)';
+        btnSpike.onclick = () => simulateSpike(d.dancerId);
+
+        const btnBat = document.createElement('button');
+        btnBat.textContent = '模擬低電量 & 弱訊號';
+        btnBat.onclick = () => simulateLowBat(d.dancerId);
+
+        actions.append(btnSpike, btnBat);
+        card.append(top, metrics, actions);
+        grid.appendChild(card);
+      }
+    }
+
+    async function refresh() {
+      const res = await fetch('/api/dancers');
+      const state = await res.json();
+      latestCue = state.currentCue;
+      document.getElementById('current-cue').textContent = state.currentCue;
+      renderDancers(state.dancers || []);
+
+      const oscEl = document.getElementById('osc-console');
+      oscEl.replaceChildren();
+      for (const item of state.oscLog || []) {
+        const line = document.createElement('div');
+        line.textContent = `[${item.ts.slice(11, 19)}] ${item.address} ${JSON.stringify(item.args)}`;
+        oscEl.appendChild(line);
+      }
+    }
+
+    setInterval(refresh, 1000);
+    refresh();
+  </script>
+</body>
+</html>

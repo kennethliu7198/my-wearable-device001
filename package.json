@@ -1,0 +1,24 @@
+{
+  "name": "paseo-multi-agent-workshop",
+  "version": "1.2.0",
+  "description": "2-hour hands-on workshop: ESP32-C3 Hardware-Software Integration with 1-Controls-3 Paseo Multi-Agents & Standard Multi-Agent comparison",
+  "private": true,
+  "scripts": {
+    "bridge": "node hw-bridge/serial_osc_bridge.js",
+    "hw:scan": "node hw-bridge/hw_doctor.js --scan",
+    "hw:probe": "node hw-bridge/hw_doctor.js --probe",
+    "hw:fault": "node hw-bridge/hw_doctor.js --simulate-fault mixed",
+    "test:bridge": "node --test tests/hw-bridge.test.js",
+    "wearable:sim": "node wearable-esp32c3/simulator/stage-bridge.js",
+    "check:wearable": "node scripts/wearable-scoreboard.js",
+    "test:wearable": "node --test tests/wearable.test.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/baseline.test.js tests/hw-bridge.test.js",
+    "test:all": "node --test tests/baseline.test.js tests/acceptance.test.js",
+    "check": "node scripts/scoreboard.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
